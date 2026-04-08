@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arbre Généalogique — Bergers de Famille & FDs</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #C9A84C;
+    --gold-light: #E8C97A;
+    --gold-pale: #F5E9C8;
+    --dark: #1A1510;
+    --dark-mid: #2E2416;
+    --dark-soft: #3D3020;
+    --cream: #FAF6EE;
+    --cream-mid: #F0E8D4;
+    --text-main: #2E2416;
+    --text-soft: #7A6840;
+    --text-muted: #A8936A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--cream); color: var(--text-main); min-height: 100vh; }
+  header { background: var(--dark); padding: 36px 40px 28px; text-align: center; position: relative; overflow: hidden; }
+  header::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, transparent, transparent 40px, rgba(201,168,76,0.04) 40px, rgba(201,168,76,0.04) 41px); }
+  .header-ornament { font-size: 11px; letter-spacing: 5px; color: var(--gold); text-transform: uppercase; margin-bottom: 10px; }
+  header h1 { font-family: 'Cormorant Garamond', serif; font-size: clamp(28px,5vw,48px); font-weight: 600; color: var(--cream); line-height: 1.15; }
+  header h1 span { color: var(--gold); }
+  .header-line { width: 80px; height: 1px; background: var(--gold); margin: 16px auto; position: relative; }
+  .header-line::before, .header-line::after { content: '◆'; position: absolute; top: -6px; font-size: 8px; color: var(--gold); }
+  .header-line::before { left: -16px; }
+  .header-line::after { right: -16px; }
+  .header-sub { font-size: 13px; color: var(--text-muted); letter-spacing: 1px; }
+  .toolbar { background: var(--dark-mid); padding: 12px 32px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--dark-soft); }
+  .search-wrap { position: relative; flex: 1; min-width: 200px; max-width: 340px; }
+  .search-wrap svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+  #search { width: 100%; height: 38px; padding: 0 12px 0 36px; background: rgba(255,255,255,0.07); border: 1px solid rgba(201,168,76,0.3); border-radius: 6px; color: var(--cream); font-size: 13px; font-family: 'DM Sans',sans-serif; outline: none; transition: border-color .2s; }
+  #search::placeholder { color: var(--text-muted); }
+  #search:focus { border-color: var(--gold); }
+  .btn { height: 38px; padding: 0 16px; border-radius: 6px; font-size: 13px; font-family: 'DM Sans',sans-serif; cursor: pointer; border: 1px solid rgba(201,168,76,0.4); background: rgba(201,168,76,0.1); color: var(--gold-light); transition: all .2s; white-space: nowrap; }
+  .btn:hover { background: rgba(201,168,76,0.22); border-color: var(--gold); }
+  .btn.accent { background: var(--gold); color: var(--dark); border-color: var(--gold); font-weight: 500; }
+  .btn.accent:hover { background: var(--gold-light); }
+  .stats-bar { margin-left: auto; font-size: 12px; color: var(--text-muted); letter-spacing: .5px; }
+  .stats-bar strong { color: var(--gold); }
+  .grid-wrap { padding: 28px 32px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px,1fr)); gap: 14px; }
+  .card { background: #fff; border: 1px solid var(--cream-mid); border-radius: 10px; overflow: hidden; transition: transform .2s, box-shadow .2s; }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(42,28,8,0.10); }
+  .card.found { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(201,168,76,0.2); }
+  .card-header { background: var(--dark); padding: 13px 13px 11px; position: relative; }
+  .card-header::after { content: ''; position: absolute; bottom: 0; left: 13px; right: 13px; height: 1px; background: linear-gradient(90deg,transparent,var(--gold),transparent); }
+  .cf-row { display: flex; align-items: center; gap: 9px; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid var(--gold); background: var(--dark-soft); display: flex; align-items: center; justify-content: center; font-family: 'Cormorant Garamond',serif; font-size: 13px; font-weight: 600; color: var(--gold); flex-shrink: 0; }
+  .cf-info { flex: 1; min-width: 0; }
+  .cf-name { font-family: 'Cormorant Garamond',serif; font-size: 14px; font-weight: 600; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cf-tag { font-size: 10px; letter-spacing: 1px; color: var(--gold); text-transform: uppercase; margin-top: 1px; }
+  .badge { background: rgba(201,168,76,0.18); border: 1px solid rgba(201,168,76,0.35); color: var(--gold); font-size: 11px; font-weight: 500; border-radius: 20px; padding: 2px 8px; flex-shrink: 0; }
+  .del-cf { position: absolute; top: 9px; right: 9px; width: 20px; height: 20px; border-radius: 50%; border: none; background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.35); cursor: pointer; font-size: 11px; display: flex; align-items: center; justify-content: center; transition: all .15s; }
+  .del-cf:hover { background: rgba(220,60,60,0.3); color: #ff9090; }
+  .fds { padding: 7px 9px 9px; }
+  .fd { display: flex; align-items: center; padding: 4px 5px; border-radius: 5px; gap: 6px; transition: background .15s; }
+  .fd:hover { background: var(--cream); }
+  .fd-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); flex-shrink: 0; opacity: .55; }
+  .fd-name { flex: 1; font-size: 12.5px; color: var(--text-main); line-height: 1.3; }
+  .fd-name.hit { font-weight: 500; }
+  .del-p { width: 17px; height: 17px; border-radius: 50%; border: none; background: transparent; color: #ccc; cursor: pointer; font-size: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all .15s; }
+  .del-p:hover { background: rgba(220,60,60,0.12); color: #d04040; }
+  .add-fd-btn { width: 100%; margin-top: 5px; height: 27px; border: 1px dashed rgba(201,168,76,0.35); background: transparent; color: var(--gold); font-size: 12px; font-family: 'DM Sans',sans-serif; border-radius: 5px; cursor: pointer; transition: all .15s; }
+  .add-fd-btn:hover { background: rgba(201,168,76,0.07); border-style: solid; }
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(15,10,5,0.6); z-index: 200; align-items: center; justify-content: center; }
+  .overlay.open { display: flex; }
+  .modal { background: #fff; border-radius: 12px; border: 1px solid var(--cream-mid); padding: 24px; width: 330px; max-width: 95vw; box-shadow: 0 20px 60px rgba(0,0,0,0.2); animation: slideUp .2s ease; }
+  @keyframes slideUp { from { transform: translateY(10px); opacity:0; } to { transform: none; opacity:1; } }
+  .modal h3 { font-family: 'Cormorant Garamond',serif; font-size: 20px; font-weight: 600; color: var(--dark); margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--cream-mid); }
+  .modal label { font-size: 11px; letter-spacing: .8px; color: var(--text-muted); text-transform: uppercase; display: block; margin: 11px 0 4px; }
+  .modal input, .modal select { width: 100%; height: 37px; padding: 0 11px; border: 1px solid var(--cream-mid); border-radius: 6px; font-size: 13px; font-family: 'DM Sans',sans-serif; color: var(--text-main); background: var(--cream); outline: none; transition: border-color .2s; }
+  .modal input:focus, .modal select:focus { border-color: var(--gold); }
+  .modal-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+  .modal-btns .btn { height: 36px; }
+  @media print {
+    .toolbar, .add-fd-btn, .del-cf, .del-p { display: none !important; }
+    .card { break-inside: avoid; }
+  }
+  @media (max-width:600px) {
+    .toolbar, .grid-wrap { padding-left: 14px; padding-right: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-ornament">&#10022; Organisation &#10022;</div>
+  <h1>Arbre <span>Généalogique</span></h1>
+  <div class="header-line"></div>
+  <div class="header-sub">Bergers de Famille &amp; FDs</div>
+</header>
+
+<div class="toolbar">
+  <div class="search-wrap">
+    <svg width="14" height="14" fill="none" viewBox="0 0 24 24">
+      <path d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" stroke="#c9a84c" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>
+    <input type="text" id="search" placeholder="Rechercher un nom…" oninput="render()">
+  </div>
+  <button class="btn" onclick="openModal('fd')">+ FD</button>
+  <button class="btn" onclick="openModal('cf')">+ Berger de famille</button>
+  <button class="btn accent" onclick="window.print()">Imprimer</button>
+  <div class="stats-bar" id="stats"></div>
+</div>
+
+<div class="grid-wrap">
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="overlay" id="overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h3 id="m-title"></h3>
+    <div id="m-body"></div>
+    <div class="modal-btns">
+      <button class="btn" onclick="closeModal()">Annuler</button>
+      <button class="btn accent" onclick="confirmModal()">Confirmer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let db = {
+  "Axel ONDO": ["Désiré AYORI","Didier KINGOMBE","Michel Junior KOUNDOUNO","Christopher MAPAGA","Evan Grâce NDALA","Declane TCHILOEMBA"],
+  "Cedric NGOULOU": ["Carlos DALUZ","Patrick DEJEAN","Davy GOUMBA","Novalie HOUNGBEDJI","Dan ITOMBO","Adingra KOUAME","Zana OUATTARA"],
+  "Christopher MBUNDANI": ["Steven SATCHIVI"],
+  "Dominique EKOTTO": ["Valérie POATY","Ornella ZAMBA","Nathalie NEUGWA"],
+  "Eunice IGNAMBI": ["Pauline DROWA","Eunice IGNAMBI","Nora MAIGA","Naomi ZAKPA","Dana A","Shalom SAH-TOSSOU"],
+  "Georges ELENGA-NGOLLO": ["Jeany FOTSO DE TIETSE","Georges ELENGA-NGOLLO","Malko Destine KOKOLO","Emmanuel KOUASSI","Gloria SAFOUESS","Reina SETHSON"],
+  "Herve MAPAMA": ["Herve MAPAMA","Jude Bernard GWODOG","Hophni MOUKOUMBI"],
+  "Jessica LAZA MANZAMBI": ["Jennifer DESTOUCHES","Jessica LAZA MANZAMBI","Naiyisha TCHANQUE","Eunice IGNAMBI","Dana A","Nora MAIGA","Naomi ZAKPA","Shalom SAH-TOSSOU","Pauline DROWA","Emeline GUSTAVE","Saimen CHAND","Loana KIMBEMBE"],
+  "Jocelyne FORTUNÉ": ["Fenide DANTES"],
+  "Joelle-Andrée TIEHI": ["Céleste DJIMTOÏNGAR","Phaelle FILANKEMBO","Natacha KASSANDA DA SILVA","Alouska LAKE","Ruffine MUKENGULE","Florance OULA","Francesca OSSOUNGOU","Amanda ONGUI"],
+  "Marianne GAVI": ["Carine Linda DANADAM","Julia NZAMBA MAVIOGA"],
+  "Marie SANTOS": ["Leida BAPTISTA","Rockya CISSE","Dahlia FODJO","Kristie Evans TCHUNDJU MAYOUDOM","Mobayi PELE","Treicy KASSAT","Kerene KERENE"],
+  "Marina-Ingrid N'GUESSAN": ["Careine VIGAN","Yaël MEBALEY","Françoise ZINSOU","Jotricia LOUBELO","Oumou NIANGADOU","Vanessa AGNAMAN"],
+  "Mobayi PELE": ["Léonie ATCHABAO","Rebecca DEGUE"],
+  "Naiyisha TCHANQUE": ["Loana KIMBEMBE","Naiyisha TCHANQUE","Emeline GUSTAVE","Saimen CHAND"],
+  "Nelly EYOUM": ["Sybelle AMBETO","Nelly EYOUM","Naomi MALELA","Lynda Frazi MINGOLÉ"],
+  "Nina NGOULOU": ["Prescillia BEMBICANI","Suzie DEJEAN","Hermione EMATI","Emilie Audrey FONING","Hilary JYKY","Mariana LUZAMBA","Christelle MINTSA","Astrid TCHANA","Fausta TCHISSAMBOU","Destine KOKOLO"],
+  "Prescilia KIALA": ["Prescilia KIALA"],
+  "Rebbie MAPAMA": ["Rebbie MAPAMA","Manuella KOUAMO"],
+  "Rebecca MOMBO": ["Colombe GOLET MOMBOULI","Ange KENGNE","Kady Desiree BOIGNON OUATTARA","Pricilia NGOUFACK","Lauviah TCHILOEMBA","Valerie AGNUI","Marie Confort KUKPORTIE","Marie France BOMBA","Dolores BIANZA","Babi MUTOMBO","Noura LENGANI","Oceane NGUEKO"],
+  "Ruffine MUKENGULE": ["Amanda ONGUI"],
+  "Trésor TSHIMANGA": ["Kadoukpè BABAODI","Bruno DETCHINLI","Moïse DJIMTOINGAR TOGDE","Rebeca TSHIMANGA","Ben ILBOUDO","Mohamed SACO","Jenovic NGOY","Richard HENRI","Ange SIANE","Ange BINSA","Ariane NWEGANG"],
+  "Vianney PELE": ["Blaise NGOUA NGOUA","Icare OUATTARA","Vianney PELE"],
+  "Yaël MEBALEY": ["Emmanuelle ADA BIBANG"],
+  "Zeina MEMENE": ["Chryssina SADJAN","Lyne Karla VEVO","Sarah TSOLENYANU","Sabrina ALEXIS"]
+};
+
+let modalAction = null;
+
+function initials(name) {
+  return name.split(' ').filter(Boolean).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
+}
+function esc(s) { return s.replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+
+function render() {
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  const keys = Object.keys(db).sort((a,b)=>a.localeCompare(b,'fr'));
+  keys.forEach(cf => {
+    const fds = db[cf];
+    const cfMatch = cf.toLowerCase().includes(q);
+    const hits = fds.filter(p=>p.toLowerCase().includes(q));
+    if (q && !cfMatch && hits.length===0) return;
+    const show = (q && !cfMatch) ? hits : fds;
+    const card = document.createElement('div');
+    card.className = 'card' + (q && (cfMatch||hits.length>0) ? ' found' : '');
+    card.innerHTML = `
+      <div class="card-header">
+        <button class="del-cf" onclick="delCF('${esc(cf)}')" title="Supprimer">✕</button>
+        <div class="cf-row">
+          <div class="avatar">${initials(cf)}</div>
+          <div class="cf-info">
+            <div class="cf-name">${cf}</div>
+            <div class="cf-tag">Berger de famille</div>
+          </div>
+          <div class="badge">${fds.length}</div>
+        </div>
+      </div>
+      <div class="fds">
+        ${show.map(p=>`<div class="fd">
+          <div class="fd-dot"></div>
+          <span class="fd-name${q&&p.toLowerCase().includes(q)?' hit':''}">${p}</span>
+          <button class="del-p" onclick="delFD('${esc(cf)}','${esc(p)}')">✕</button>
+        </div>`).join('')}
+        <button class="add-fd-btn" onclick="openModal('fd','${esc(cf)}')">+ Ajouter un FD</button>
+      </div>`;
+    grid.appendChild(card);
+  });
+  document.getElementById('stats').innerHTML =
+    `<strong>${Object.keys(db).length}</strong> Bergers · <strong>${Object.values(db).flat().length}</strong> FDs`;
+}
+
+function delFD(cf,p) {
+  if(!confirm(`Retirer "${p}" de ${cf} ?`)) return;
+  db[cf]=db[cf].filter(x=>x!==p); render();
+}
+function delCF(cf) {
+  if(!confirm(`Supprimer la famille "${cf}" ?`)) return;
+  delete db[cf]; render();
+}
+
+function openModal(type, pre='') {
+  modalAction = type;
+  const body = document.getElementById('m-body');
+  if (type==='fd') {
+    document.getElementById('m-title').textContent = 'Ajouter un FD';
+    const opts = Object.keys(db).sort((a,b)=>a.localeCompare(b,'fr'))
+      .map(cf=>`<option value="${cf}"${cf===pre?' selected':''}>${cf}</option>`).join('');
+    body.innerHTML = `
+      <label>Berger de famille</label><select id="m-cf">${opts}</select>
+      <label>Prénom</label><input id="m-prenom" placeholder="Prénom">
+      <label>Nom</label><input id="m-nom" placeholder="NOM">`;
+  } else {
+    document.getElementById('m-title').textContent = 'Nouveau Berger de famille';
+    body.innerHTML = `
+      <label>Prénom</label><input id="m-cf-prenom" placeholder="Prénom">
+      <label>Nom</label><input id="m-cf-nom" placeholder="NOM">`;
+  }
+  document.getElementById('overlay').classList.add('open');
+  setTimeout(()=>{ const f=body.querySelector('input,select'); if(f)f.focus(); },80);
+}
+function closeModal() {
+  document.getElementById('overlay').classList.remove('open');
+  modalAction = null;
+}
+function confirmModal() {
+  if (modalAction==='fd') {
+    const cf = document.getElementById('m-cf').value;
+    const prenom = document.getElementById('m-prenom').value.trim();
+    const nom = document.getElementById('m-nom').value.trim().toUpperCase();
+    if (!prenom||!nom) { alert('Veuillez remplir tous les champs.'); return; }
+    const full = prenom+' '+nom;
+    if (!db[cf].includes(full)) db[cf].push(full);
+  } else {
+    const prenom = document.getElementById('m-cf-prenom').value.trim();
+    const nom = document.getElementById('m-cf-nom').value.trim().toUpperCase();
+    if (!prenom||!nom) { alert('Veuillez remplir tous les champs.'); return; }
+    const full = prenom+' '+nom;
+    if (!db[full]) db[full]=[];
+  }
+  closeModal(); render();
+}
+
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
+render();
+</script>
+</body>
+</html>
